@@ -28,7 +28,7 @@ MAIL_ACCOUNTS = os.getenv("MAIL_ACCOUNTS", "").strip()
 # 格式：名稱=主旨開頭，用分號分隔；排程改過主旨時可用 | 列出舊的開頭
 DAILY_FEEDS = os.getenv(
     "DAILY_FEEDS",
-    "Inbox triage=[收件匣整理];Job openings=[工作機會];AI daily digest=[AI 每日摘要];"
+    "Inbox triage=[收件匣整理];Job openings=[工作機會];Culture industry=~每日產業報告;AI daily digest=[AI 每日摘要];"
     "Student deals=[留法優惠與獎學金]|[留學生交通住宿優惠];AI stocks weekly=[AI 股價影響週報]",
 ).strip()
 

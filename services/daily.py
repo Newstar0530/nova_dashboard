@@ -1,6 +1,7 @@
 """每日資訊：Claude 排程任務（claude.ai routines）把報告寄到 Gmail，這裡依主旨開頭把它們找出來。
 
 DAILY_FEEDS 設定每個來源：名稱=主旨開頭（例如 `AI daily digest=[AI 每日摘要]`）。
+主旨前面有日期之類、不是固定開頭的，用 `~關鍵字` 表示「主旨含有」（例如 `Culture industry=~每日產業報告`）。
 只用一次 Gmail 搜尋抓所有來源最近的信，再依主旨開頭分組；結果快取幾分鐘。
 """
 import hashlib
@@ -34,12 +35,24 @@ def feeds() -> list[dict]:
 
 def _query(fs: list[dict]) -> str:
     # Gmail 搜尋會忽略括號，所以只搜括號內的文字，再在本機比對完整的主旨開頭
-    terms = [f'subject:"{p.strip("[]【】 ")}"' for f in fs for p in f["prefixes"]]
+    terms = [f'subject:"{p.lstrip("~").strip("[]【】 ")}"' for f in fs for p in f["prefixes"]]
     return " OR ".join(terms) + " newer_than:60d"
 
 
 def _match(subject: str, prefixes: list[str]) -> str | None:
-    return next((p for p in prefixes if subject.startswith(p)), None)
+    return next((p for p in prefixes if (p[1:] in subject if p.startswith("~") else subject.startswith(p))), None)
+
+
+_DATE_HEAD = re.compile(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}\s*(（[^）]*）|\([^)]*\))?\s*")
+
+
+def _title(subject: str, p: str) -> str:
+    """清單上顯示的標題：去掉固定開頭；「主旨含有」的去掉前面的日期，有「關鍵字 - 主題」就只留主題。"""
+    if not p.startswith("~"):
+        return subject[len(p):].strip()
+    rest = _DATE_HEAD.sub("", subject).strip()
+    head, sep, topic = rest.partition(" - ")
+    return topic.strip() if sep and p[1:] in head else rest
 
 
 def overview(refresh: bool = False) -> list[dict]:
@@ -52,7 +65,7 @@ def overview(refresh: bool = False) -> list[dict]:
     for f in fs:
         issues = [(m, p) for m in msgs if (p := _match(m["subject"], f["prefixes"]))][:HISTORY]
         result.append({**f, "issues": [
-            {"id": m["id"], "subject": m["subject"], "title": m["subject"][len(p):].strip(),
+            {"id": m["id"], "subject": m["subject"], "title": _title(m["subject"], p),
              "received": m["received"], "is_read": m["is_read"], "web_link": m["web_link"]}
             for m, p in issues
         ]})
